@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>研修ラボ - 受講者画面</title>
+<link rel="stylesheet" href="style.css">
+<script>
+// FOUC防止: CSS読込直後・描画前にテーマを確定してhtmlへ反映する。
+// (localStorage/matchMediaの解決結果をapp.js側のinitTheme()でも再計算するが、
+//  ここで先に付与しておくことで最初のペイントからテーマが合った状態になる)
+(function () {
+  try {
+    var KEY = "traininglab-theme";
+    var saved = localStorage.getItem(KEY);
+    var mode = (saved === "light" || saved === "dark") ? saved : "auto";
+    var resolved = mode === "auto"
+      ? (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+      : mode;
+    document.documentElement.setAttribute("data-theme", resolved);
+    document.documentElement.setAttribute("data-theme-mode", mode);
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+  <header class="app-bar">
+    <h1 class="app-bar__title">データ分析ハンズオン</h1>
+    <div id="login" class="app-bar__login">
+      <input id="student-id" class="app-bar__input" placeholder="受講者ID (例: alice)">
+      <button id="btn-start" class="btn btn--filled-on-primary">開始 / 再接続</button>
+    </div>
+    <div id="session-status" class="chip chip--neutral">未接続</div>
+    <button id="btn-theme" class="theme-toggle" type="button"></button>
+  </header>
+
+  <main id="app" hidden>
+    <section id="tasks" class="panel panel--tasks">
+      <h2 class="panel__heading">課題</h2>
+      <p id="all-clear-banner" class="all-clear-banner" hidden><span class="icon-slot" data-icon="check_circle"></span>全課題クリア！お疲れさまでした</p>
+      <ul id="task-list" class="task-list"></ul>
+
+      <div id="task-detail" class="card">
+        <h3 id="task-title" class="card__title">-</h3>
+        <pre id="task-prompt" class="card__prompt"></pre>
+        <div class="controls">
+          <button id="btn-hint" class="btn btn--text"><span class="icon-slot" data-icon="lightbulb"></span>ヒント</button>
+          <button id="btn-grade" class="btn btn--filled"><span class="icon-slot" data-icon="fact_check"></span>採点する</button>
+          <button id="btn-solution" class="btn btn--text" hidden><span class="icon-slot" data-icon="visibility"></span>解答を見る</button>
+        </div>
+        <p id="hint-text" class="hint-box" hidden><span class="icon-slot" data-icon="lightbulb"></span><span id="hint-text-content"></span></p>
+        <p id="feedback-text" class="feedback-banner" hidden></p>
+        <pre id="solution-text" class="code-block" hidden></pre>
+      </div>
+    </section>
+
+    <section id="notebook" class="panel panel--notebook">
+      <h2 class="panel__heading">実行エリア</h2>
+      <div class="controls">
+        <button id="btn-suspend" class="btn btn--text">Suspend</button>
+        <button id="btn-resume" class="btn btn--text">Resume</button>
+      </div>
+      <div class="card card--editor">
+        <textarea id="code" rows="10" placeholder="orders = pd.read_csv(f&quot;{DATA_DIR}/orders.csv&quot;)&#10;print(orders.shape)"></textarea>
+      </div>
+      <div class="controls controls--exec">
+        <button id="btn-exec" class="btn btn--filled"><span class="icon-slot" data-icon="play_arrow"></span>実行</button>
+        <button id="btn-clear" class="btn btn--text"><span class="icon-slot" data-icon="clear"></span>クリア</button>
+      </div>
+      <pre id="output" class="output-console"></pre>
+      <div id="figure" class="card card--figure"></div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

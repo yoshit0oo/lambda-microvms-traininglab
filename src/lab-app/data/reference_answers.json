@@ -1,0 +1,32 @@
+{
+  "raw_row_count": 4080,
+  "raw_missing_quantity": 164,
+  "clean_row_count": 3840,
+  "category_sales": {
+    "Electronics": 736228.46,
+    "Fashion": 191872.45,
+    "Grocery": 71222.1,
+    "Home": 225975.74,
+    "Sports": 232042.1
+  },
+  "top_categories": [
+    "Electronics",
+    "Sports",
+    "Home"
+  ],
+  "top_product_id": "P003",
+  "predicted_next_month_sales": 15272.95,
+  "predicted_next_month_tolerance_ratio": 0.3,
+  "date_parse_samples": [
+    {
+      "order_id": "OD02221",
+      "raw": "22/03/2024",
+      "expected_iso_date": "2024-03-22"
+    },
+    {
+      "order_id": "OD03243",
+      "raw": "2024-05-22",
+      "expected_iso_date": "2024-05-22"
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+# このファイルは「新設した単体テストを走らせるための設定」だけを持つ。
+#
+# 絞り込みが約束の一部である理由:
+#   既存の src/ と app/ の Python コードには一度もフォーマッタもリンタもかかっていない
+#   (整形の痕跡は terraform fmt のみ)。ここで対象を広く取ると、次に誰かが素で
+#   pytest / coverage を叩いた瞬間に既存コード全体が対象に入り、大量の指摘が出る。
+#   そのため testpaths と coverage の include を、この intent で新設したテストと
+#   そのテストが実際に触るモジュールだけに固定する。
+#
+# リンタ(ruff 等)の設定は意図的に置いていない。この repo はまだリンタを導入して
+# おらず、ルールの合意も無い。後で導入するときも、include を tests/unit と
+# 対象モジュールだけに絞ること。
+
+[tool.pytest.ini_options]
+# 引数なしで pytest を叩いたときの探索先。既存の app/e2e/test_e2e.py は自前の
+# check(name, condition, detail) 集計形式で pytest 前提ではないため、ここには含めない。
+testpaths = ["tests/unit"]
+# tests/unit/ は package ではない(__init__.py を置かない)。rootdir 相対の
+# import モード既定のままで、conftest.py が importlib で名前を分けて読む。
+python_files = ["test_*.py"]
+addopts = "-ra"
+
+[tool.coverage.run]
+# カバレッジの母数。team.md の Testing Posture が名指しした 4 本と、公開の門を担う
+# 秘匿値の検査(scripts/secret_scan.py)と、利用者のアカウントに課金の対象を作って消す
+# 立ち上げ・片付けのスクリプト 3 本(scripts/bootstrap.py・scripts/teardown.py と、両方が
+# 使う scripts/lab_common.py)と、ローカル E2E の起動口(scripts/run_e2e.py)の 9 本を、
+# ディレクトリ指定ではなくファイル名の列挙で固定する。
+# scripts/ の 5 本を足したのは、見落としの多くがテストの抜けから来るためで、立ち上げと
+# 片付けは見落としが消し忘れ(課金)に直結する。起動口は merge の前の確認に使うコマンドの
+# 一部なので、OS ごとの分岐を同じく母数に入れて見張る。
+# パス先頭を */ にしてあるのは、呼び出し元の
+# 作業ディレクトリ(リポジトリ直下 / 親の workspace 直下)に依存させないため。
+#
+# ディレクトリ指定(--cov=src)にしない理由が 2 つある。
+#   1. --cov=src を渡すと coverage がこの include 設定を無視する(include-ignored の
+#      警告が出る)。母数が下の除外分を巻き込み、合計が 79.55% に落ちて
+#      --fail-under=80 に対して FAIL する
+#   2. 一度も import されないファイルはディレクトリ指定の報告に現れないため、母数が
+#      黙って縮む。列挙なら縮まないが、新しいモジュールが黙って外れる。そこは
+#      tests/unit/test_coverage_scope.py の突き合わせで受ける
+include = [
+    "*/src/orchestrator/index.py",
+    "*/src/authorizer/index.py",
+    "*/src/reaper/index.py",
+    "*/src/lab-app/lab_kernel.py",
+    "*/scripts/secret_scan.py",
+    "*/scripts/bootstrap.py",
+    "*/scripts/teardown.py",
+    "*/scripts/lab_common.py",
+    "*/scripts/run_e2e.py",
+]
+
+# --- 母数から意図的に外すもの -------------------------------------------------
+# omit ではなくこのコメントで持つ。omit に書くと「設定が外した」ことしか残らず、
+# なぜ外したのかが辿れない。下の coverage-scope-exclude: 行は
+# tests/unit/test_coverage_scope.py が機械的に読む(書式を変えるとそのテストが落ちる)。
+# 書式: # coverage-scope-exclude: <リポジトリ直下からの相対パス> — <理由>
+# release/（公開物を作る道具）は見張りの外に置き母数にも入れない。公開物に入らないので、母数に入れると公開物の中で母数の見張りが「母数にあるのに実在しない」で落ちるため
+#
+# coverage-scope-exclude: src/lab-app/tasks.py — 課題定義と採点コード(99 実行文・現状 14%)。team.md Testing Posture が名指しした母数に含まれない。app/kernel/tasks.py と同時に直す対象(project.md Mandated)なので、テストを足すなら両方を見る変更として別に扱う
+# coverage-scope-exclude: src/lab-app/minimal_kernel.py — 一度も import されない代替実装(122 行)。母数に入れると 0% が常に乗る
+
+[tool.coverage.report]
+show_missing = true
+# 合否の閾値。team.md Testing Posture の 80% line-coverage floor を、この設定で
+# 判定する(U6 で入れた)。実測は母数 8 本で 2062 実行文・未到達 147・92.87%
+# (2026-11-29。立ち上げ・片付けのスクリプト 3 本を足した時点)。母数を 9 本にした
+# (ローカル E2E の起動口を足した)後の実測は、merge の前の確認の記録で取り直す。
+#
+# 落ちたときにこの数字を下げない。org.md Testing Posture:
+#   "Build and Test verifies defined coverage floors and affirmed quality targets;
+#    they may not be weakened to make a step pass."
+fail_under = 80

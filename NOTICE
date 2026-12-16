@@ -1,0 +1,33 @@
+lambda-microvms-traininglab
+Copyright (c) 2026 yoshit0oo
+
+この repo は MIT License で公開しています（LICENSE）。ただし、次の 2 つのディレクトリに
+同梱しているサービスモデルは、元の許諾のまま再配布しています。
+
+  src/orchestrator/botocore-models/
+  src/reaper/botocore-models/
+
+----
+
+同梱のサービスモデルについて
+
+- 中身: どちらのディレクトリも lambda-microvms/2025-09-09/ の下に
+  service-2.json・paginators-1.json・endpoint-rule-set-1.json の 3 つを持ちます。
+  2 つのディレクトリの中身は同じです
+- 出所: botocore（AWS SDK for Python の低レベルの部品）の配布物に入っている
+  lambda-microvms の 2025-09-09 のサービスモデルの、古い版の写しです。どの版の botocore から
+  写したかは記録が残っておらず辿れません。botocore 1.43.104 の同名のファイルと比べると、
+  paginators-1.json と endpoint-rule-set-1.json は同じで、service-2.json は一部の型の定義が
+  botocore の側で新しくなっています
+- 同梱している理由: Lambda のランタイムに入っている boto3 が lambda-microvms をまだ知らない
+  ため、Lambda の関数にモデルを同梱し、環境変数 AWS_DATA_PATH で読ませています
+- 変更: この repo に入れてから、ファイルの中身は変えていません（git の履歴で入れた 1 回だけ）
+- 元の許諾: Apache License, Version 2.0。全文は LICENSES/Apache-2.0.txt にあります
+
+botocore の NOTICE にある著作権表示（このモデルに当たる部分）:
+
+  Botocore
+  Copyright 2012-2022 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+
+botocore の NOTICE のほかの部分（botocore が取り込んでいる requests・urllib3・
+CA のルート証明書の表示）は、ここに同梱しているサービスモデルに当たらないので写していません。

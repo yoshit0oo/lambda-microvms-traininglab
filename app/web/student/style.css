@@ -1,0 +1,384 @@
+/* 研修ラボ 受講者画面 - Material Design 3 風トークン(自己完結・外部依存なし) */
+/* hidden属性はどのdisplay指定よりも優先させる(display:flex等がUAのdisplay:noneを上書きする事故防止) */
+[hidden] { display: none !important; }
+:root {
+  --md-primary: #3F51B5;
+  --md-primary-dark: #303F9F;
+  --md-secondary: #009688;
+  --md-bg: #F5F7FA;
+  --md-surface: #FFFFFF;
+  --md-on-primary: #FFFFFF;
+  --md-text: #1B1F26;
+  --md-text-muted: #5F6672;
+  --md-outline: #DDE1E8;
+  --md-radius: 12px;
+  --md-radius-sm: 8px;
+  --md-shadow-1: 0 1px 3px rgba(0, 0, 0, .12), 0 1px 2px rgba(0, 0, 0, .08);
+  --md-shadow-2: 0 3px 6px rgba(0, 0, 0, .10), 0 2px 4px rgba(0, 0, 0, .08);
+  --md-success: #2E7D32;
+  --md-success-bg: #E6F4EA;
+  --md-error: #C62828;
+  --md-error-bg: #FCE8E6;
+  --md-amber: #B26A00;
+  --md-amber-bg: #FFF3DC;
+  --md-console-bg: #263238;
+  --md-locked: #9E9E9E;
+  --md-tint: rgba(63, 81, 181, .08);
+  --md-chip-bg: #EEF0F4;
+  --md-on-primary-hover: #E8EAF6;
+  --font-stack: "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+}
+
+/* --- ダークテーマ(Material Design 3のダークテーマ流にトークンを上書き) --- */
+/* data-theme はJS(app.js の initTheme/head内インラインスクリプト)が
+   auto/light/darkの解決結果として<html>へ付与する。@media直書きにはしない
+   (autoの解決とユーザー選択の両方をJS側で一元管理するため)。 */
+:root[data-theme="dark"] {
+  --md-primary: #7986CB;
+  --md-primary-dark: #5C6BC0;
+  --md-secondary: #4DB6AC;
+  --md-bg: #131417;
+  --md-surface: #1E2126;
+  --md-on-primary: #12131A;
+  --md-text: #E8EAED;
+  --md-text-muted: #9AA0AA;
+  --md-outline: #33363D;
+  --md-shadow-1: 0 1px 3px rgba(0, 0, 0, .5), 0 1px 2px rgba(0, 0, 0, .4);
+  --md-shadow-2: 0 3px 6px rgba(0, 0, 0, .45), 0 2px 4px rgba(0, 0, 0, .35);
+  --md-success: #81C784;
+  --md-success-bg: #1B3320;
+  --md-error: #E57373;
+  --md-error-bg: #3B1E1E;
+  --md-amber: #FFCC80;
+  --md-amber-bg: #3A2C12;
+  --md-console-bg: #1B1E22;
+  --md-locked: #7A7F87;
+  --md-tint: rgba(255, 255, 255, .08);
+  --md-chip-bg: #262A31;
+  --md-on-primary-hover: #1D2029;
+}
+
+/* --- アイコン(Material Symbols風インラインSVG) --- */
+.icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  vertical-align: middle;
+}
+
+.icon-pass { color: var(--md-success); }
+.icon-progress { color: var(--md-primary); }
+.icon-locked { color: var(--md-locked); }
+
+.icon-slot {
+  display: inline-flex;
+  align-items: center;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  font-family: var(--font-stack);
+  margin: 0;
+  color: var(--md-text);
+  background: var(--md-bg);
+}
+
+/* --- アプリバー --- */
+.app-bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  padding: 0.75rem 1.5rem;
+  box-shadow: var(--md-shadow-2);
+}
+
+.app-bar__title {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.app-bar__login {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.app-bar__input {
+  border: none;
+  border-radius: var(--md-radius-sm);
+  padding: 0.5rem 0.75rem;
+  font-family: inherit;
+  font-size: 0.9rem;
+  min-width: 12rem;
+}
+
+#session-status {
+  margin-left: auto;
+}
+
+/* --- テーマ切替ボタン(auto/light/dark巡回) --- */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: rgba(255, 255, 255, .12);
+  color: var(--md-on-primary);
+  border: none;
+  border-radius: 20px;
+  padding: 0.4rem 0.9rem;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color .15s ease;
+}
+.theme-toggle:hover { background: rgba(255, 255, 255, .22); }
+.theme-toggle .icon { color: var(--md-on-primary); }
+.theme-toggle__label { white-space: nowrap; }
+
+/* --- チップ --- */
+.chip {
+  display: inline-block;
+  padding: 0.3rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chip--neutral { background: rgba(255, 255, 255, .2); color: var(--md-on-primary); }
+.chip--running { background: var(--md-success-bg); color: var(--md-success); }
+.chip--suspended { background: var(--md-amber-bg); color: var(--md-amber); }
+.chip--resumed::after { content: " 再開済み"; }
+
+/* --- ボタン(Material風) --- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border: none;
+  border-radius: 20px;
+  padding: 0.55rem 1.25rem;
+  cursor: pointer;
+  transition: background-color .15s ease, box-shadow .15s ease;
+}
+
+.btn--filled {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  box-shadow: var(--md-shadow-1);
+}
+.btn--filled:hover { background: var(--md-primary-dark); }
+
+.btn--filled-on-primary {
+  background: var(--md-on-primary);
+  color: var(--md-primary);
+}
+.btn--filled-on-primary:hover { background: var(--md-on-primary-hover); }
+
+.btn--text {
+  background: transparent;
+  color: var(--md-primary);
+  padding: 0.55rem 0.9rem;
+}
+.btn--text:hover { background: var(--md-tint); }
+
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.controls { margin: 0.75rem 0; display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.controls--exec { align-items: center; }
+
+/* --- レイアウト --- */
+main#app {
+  display: flex;
+  gap: 1.5rem;
+  margin: 1.25rem 1.5rem;
+  align-items: flex-start;
+}
+
+.panel__heading {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--md-text);
+  margin: 0 0 0.5rem;
+}
+
+.panel--tasks { flex: 0 0 320px; width: 320px; }
+.panel--notebook { flex: 1; min-width: 360px; }
+
+/* --- 全課題クリアバナー --- */
+.all-clear-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--md-success-bg);
+  color: var(--md-success);
+  border-radius: var(--md-radius-sm);
+  padding: 0.7rem 0.9rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin: 0 0 0.75rem;
+}
+
+.all-clear-banner .icon { color: var(--md-success); }
+
+/* --- 課題リスト(Materialのリストアイテム風) --- */
+.task-list { list-style: none; padding: 0; margin: 0 0 1rem; }
+
+.task-list li {
+  margin-bottom: 0.4rem;
+}
+
+.task-list button {
+  width: 100%;
+  text-align: left;
+  padding: 0.6rem 0.8rem;
+  cursor: pointer;
+  background: var(--md-surface);
+  border: 1px solid var(--md-outline);
+  border-radius: var(--md-radius-sm);
+  font-family: inherit;
+  font-size: 0.85rem;
+  color: var(--md-text-muted);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+
+.task-list button:hover:not(:disabled) {
+  border-color: var(--md-primary);
+  background: var(--md-tint);
+}
+
+.task-list li.status-passed button { color: var(--md-success); }
+.task-list li.status-passed button .task-icon { color: var(--md-success); }
+.task-list li.status-inprogress button { color: var(--md-primary); font-weight: 600; }
+.task-list li.locked button { color: var(--md-locked); cursor: not-allowed; }
+.task-list li.locked button:hover { background: var(--md-surface); border-color: var(--md-outline); }
+.task-list li.is-selected button { border-color: var(--md-primary); border-width: 2px; background: var(--md-tint); }
+
+.task-list .task-icon { display: inline-flex; align-items: center; line-height: 1; }
+.task-list .task-title { flex: 1; }
+
+.task-list .meta {
+  display: inline-block;
+  font-size: 0.68rem;
+  color: var(--md-text-muted);
+  background: var(--md-chip-bg);
+  border-radius: 999px;
+  padding: 0.1rem 0.5rem;
+  white-space: nowrap;
+}
+
+/* --- カード --- */
+.card {
+  background: var(--md-surface);
+  border-radius: var(--md-radius);
+  box-shadow: var(--md-shadow-1);
+  padding: 1rem 1.1rem;
+}
+
+.card__title { margin: 0 0 0.5rem; font-size: 1rem; color: var(--md-text); }
+
+.card__prompt {
+  white-space: pre-wrap;
+  font-family: inherit;
+  background: var(--md-bg);
+  border-radius: var(--md-radius-sm);
+  padding: 0.75rem;
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+/* --- ヒント / 採点バナー --- */
+.hint-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  background: var(--md-amber-bg);
+  color: var(--md-amber);
+  border-radius: var(--md-radius-sm);
+  padding: 0.6rem 0.8rem;
+  font-size: 0.88rem;
+  margin: 0.5rem 0;
+}
+
+.feedback-banner {
+  border-radius: var(--md-radius-sm);
+  padding: 0.6rem 0.8rem;
+  font-weight: 600;
+  font-size: 0.88rem;
+  margin: 0.5rem 0;
+}
+
+.feedback-banner.pass { background: var(--md-success-bg); color: var(--md-success); }
+.feedback-banner.fail { background: var(--md-error-bg); color: var(--md-error); }
+
+/* --- 解答例(コードブロック風) --- */
+.code-block {
+  white-space: pre-wrap;
+  font-family: "Consolas", "SFMono-Regular", Menlo, monospace;
+  background: var(--md-bg);
+  border: 1px solid var(--md-outline);
+  border-radius: var(--md-radius-sm);
+  padding: 0.75rem;
+  font-size: 0.85rem;
+  margin: 0.5rem 0 0;
+}
+
+/* --- コードエディタ --- */
+.card--editor { padding: 0; overflow: hidden; }
+
+textarea#code {
+  width: 100%;
+  display: block;
+  font-family: "Consolas", "SFMono-Regular", Menlo, monospace;
+  font-size: 0.9rem;
+  border: 2px solid transparent;
+  border-radius: var(--md-radius);
+  padding: 0.9rem;
+  box-sizing: border-box;
+  resize: vertical;
+  outline: none;
+  background: var(--md-surface);
+  color: var(--md-text);
+}
+
+textarea#code:focus { border-color: var(--md-primary); }
+
+/* --- 出力コンソール --- */
+.output-console {
+  background: var(--md-console-bg);
+  color: #ECEFF1;
+  border-radius: var(--md-radius);
+  padding: 1rem;
+  min-height: 260px;
+  max-height: 480px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  font-family: "Consolas", "SFMono-Regular", Menlo, monospace;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  box-shadow: var(--md-shadow-1);
+  margin: 0 0 0.75rem;
+}
+
+.output-console .sep {
+  color: #90A4AE;
+}
+
+/* --- グラフ出力カード --- */
+.card--figure { padding: 0.75rem; }
+.card--figure:empty { display: none; padding: 0; box-shadow: none; }
+#figure img { max-width: 100%; border-radius: var(--md-radius-sm); display: block; }

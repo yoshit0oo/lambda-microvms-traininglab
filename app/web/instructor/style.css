@@ -1,0 +1,277 @@
+/* 研修ラボ 講師画面 - Material Design 3 風トークン(自己完結・外部依存なし) */
+/* hidden属性はどのdisplay指定よりも優先させる(display:flex等がUAのdisplay:noneを上書きする事故防止) */
+[hidden] { display: none !important; }
+:root {
+  --md-primary: #3F51B5;
+  --md-primary-dark: #303F9F;
+  --md-secondary: #009688;
+  --md-bg: #F5F7FA;
+  --md-surface: #FFFFFF;
+  --md-on-primary: #FFFFFF;
+  --md-text: #1B1F26;
+  --md-text-muted: #5F6672;
+  --md-outline: #DDE1E8;
+  --md-radius: 12px;
+  --md-radius-sm: 8px;
+  --md-shadow-1: 0 1px 3px rgba(0, 0, 0, .12), 0 1px 2px rgba(0, 0, 0, .08);
+  --md-shadow-2: 0 3px 6px rgba(0, 0, 0, .10), 0 2px 4px rgba(0, 0, 0, .08);
+  --md-success: #2E7D32;
+  --md-success-bg: #E6F4EA;
+  --md-progress: #1565C0;
+  --md-progress-bg: #E3F0FC;
+  --md-amber: #B26A00;
+  --md-amber-bg: #FFF3DC;
+  --md-locked: #9E9E9E;
+  --md-tint: rgba(63, 81, 181, .08);
+  --md-chip-bg: #EEF0F4;
+  --md-on-primary-hover: #E8EAF6;
+  --font-stack: "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+}
+
+/* --- ダークテーマ(Material Design 3のダークテーマ流にトークンを上書き) --- */
+/* data-theme はJS(app.js の initTheme/head内インラインスクリプト)が
+   auto/light/darkの解決結果として<html>へ付与する。@media直書きにはしない
+   (autoの解決とユーザー選択の両方をJS側で一元管理するため)。 */
+:root[data-theme="dark"] {
+  --md-primary: #7986CB;
+  --md-primary-dark: #5C6BC0;
+  --md-secondary: #4DB6AC;
+  --md-bg: #131417;
+  --md-surface: #1E2126;
+  --md-on-primary: #12131A;
+  --md-text: #E8EAED;
+  --md-text-muted: #9AA0AA;
+  --md-outline: #33363D;
+  --md-shadow-1: 0 1px 3px rgba(0, 0, 0, .5), 0 1px 2px rgba(0, 0, 0, .4);
+  --md-shadow-2: 0 3px 6px rgba(0, 0, 0, .45), 0 2px 4px rgba(0, 0, 0, .35);
+  --md-success: #81C784;
+  --md-success-bg: #1B3320;
+  --md-progress: #64B5F6;
+  --md-progress-bg: #12293D;
+  --md-amber: #FFCC80;
+  --md-amber-bg: #3A2C12;
+  --md-locked: #7A7F87;
+  --md-tint: rgba(255, 255, 255, .08);
+  --md-chip-bg: #262A31;
+  --md-on-primary-hover: #1D2029;
+}
+
+/* --- アイコン(Material Symbols風インラインSVG) --- */
+.icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  vertical-align: middle;
+}
+
+.icon-pass { color: var(--md-success); }
+.icon-progress { color: var(--md-progress); }
+.icon-locked { color: var(--md-locked); }
+
+.icon-slot {
+  display: inline-flex;
+  align-items: center;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  font-family: var(--font-stack);
+  margin: 0;
+  color: var(--md-text);
+  background: var(--md-bg);
+}
+
+/* --- アプリバー --- */
+.app-bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  padding: 0.75rem 1.5rem;
+  box-shadow: var(--md-shadow-2);
+}
+
+.app-bar__title { font-size: 1.15rem; font-weight: 600; margin: 0; white-space: nowrap; }
+.app-bar__auto { margin-left: auto; font-size: 0.78rem; color: rgba(255, 255, 255, .85); }
+
+/* --- テーマ切替ボタン(auto/light/dark巡回) --- */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: rgba(255, 255, 255, .12);
+  color: var(--md-on-primary);
+  border: none;
+  border-radius: 20px;
+  padding: 0.4rem 0.9rem;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color .15s ease;
+}
+.theme-toggle:hover { background: rgba(255, 255, 255, .22); }
+.theme-toggle .icon { color: var(--md-on-primary); }
+.theme-toggle__label { white-space: nowrap; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border: none;
+  border-radius: 20px;
+  padding: 0.5rem 1.1rem;
+  cursor: pointer;
+  transition: background-color .15s ease;
+}
+
+.btn--filled-on-primary { background: var(--md-on-primary); color: var(--md-primary); }
+.btn--filled-on-primary:hover { background: var(--md-on-primary-hover); }
+
+.content { margin: 1.25rem 1.5rem; }
+
+/* --- サマリ統計カード --- */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.stat-card {
+  background: var(--md-surface);
+  border-radius: var(--md-radius);
+  box-shadow: var(--md-shadow-1);
+  padding: 0.9rem 1rem;
+}
+
+.stat-card__label { font-size: 0.8rem; color: var(--md-text-muted); font-weight: 600; }
+.stat-card__row { display: flex; gap: 0.6rem; margin-top: 0.4rem; font-size: 0.82rem; flex-wrap: wrap; }
+.stat-card__students { font-size: 1.6rem; font-weight: 700; color: var(--md-primary); }
+
+/* --- カード --- */
+.card {
+  background: var(--md-surface);
+  border-radius: var(--md-radius);
+  box-shadow: var(--md-shadow-1);
+  padding: 1rem 1.1rem;
+}
+
+.table-scroll { overflow-x: auto; }
+
+/* --- 受講者一覧(roster) --- */
+.roster-card { margin-bottom: 1.25rem; }
+.card__title { font-size: 0.95rem; font-weight: 700; margin: 0 0 0.75rem; }
+
+.roster-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.6rem;
+}
+
+.roster-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  border: 1px solid var(--md-outline);
+  border-radius: var(--md-radius-sm);
+  padding: 0.6rem 0.8rem;
+}
+
+.roster-item__id { font-weight: 700; font-size: 0.9rem; }
+.roster-item__count { font-size: 0.75rem; color: var(--md-text-muted); margin-left: 0.3rem; }
+
+.chip--empty { background: var(--md-chip-bg); color: var(--md-text-muted); }
+
+/* --- テーブル / チップ --- */
+table { border-collapse: collapse; width: 100%; }
+th, td {
+  border: 1px solid var(--md-outline);
+  padding: 8px 12px;
+  text-align: center;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+th { background: var(--md-bg); font-weight: 700; }
+
+td.flag { background: var(--md-amber-bg); }
+
+.small { font-size: 0.7rem; color: var(--md-text-muted); display: block; margin-top: 0.2rem; }
+
+.reveal-toggle {
+  font-size: 0.72rem;
+  font-weight: normal;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  margin-top: 0.3rem;
+}
+
+/* --- Materialスイッチ風トグル --- */
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 34px;
+  height: 18px;
+  flex: none;
+}
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.switch .track {
+  position: absolute;
+  inset: 0;
+  background: #C9CDD6;
+  border-radius: 999px;
+  transition: background-color .15s ease;
+}
+:root[data-theme="dark"] .switch .track { background: #4A4E58; }
+.switch .track::before {
+  content: "";
+  position: absolute;
+  height: 14px;
+  width: 14px;
+  left: 2px;
+  bottom: 2px;
+  background: var(--md-surface);
+  border-radius: 50%;
+  transition: transform .15s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .3);
+}
+.switch input:checked + .track { background: var(--md-primary); }
+.switch input:checked + .track::before { transform: translateX(16px); }
+/* ダークではmd-surfaceが暗色になりトラックとの区別が付きにくいため、つまみは常に明るい色を維持する */
+:root[data-theme="dark"] .switch .track::before { background: #C7CAD1; }
+
+.legend {
+  font-size: 0.8rem;
+  color: var(--md-text-muted);
+  margin-top: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.legend .highlight { background: var(--md-amber-bg); padding: 0 6px; border-radius: 4px; }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.chip--pass { background: var(--md-success-bg); color: var(--md-success); }
+.chip--progress { background: var(--md-progress-bg); color: var(--md-progress); }
+.chip--locked { background: var(--md-chip-bg); color: var(--md-locked); }

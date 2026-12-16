@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Training Lab (Lambda MicroVMs)</title>
+<script>
+// FOUC防止: CSS読込直後・描画前にテーマを確定してhtmlへ反映する。
+(function () {
+  try {
+    var KEY = "traininglab-theme";
+    var saved = localStorage.getItem(KEY);
+    var mode = (saved === "light" || saved === "dark") ? saved : "auto";
+    var resolved = mode === "auto"
+      ? (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+      : mode;
+    document.documentElement.setAttribute("data-theme", resolved);
+    document.documentElement.setAttribute("data-theme-mode", mode);
+  } catch (e) {}
+})();
+</script>
+<style>
+  /* ==================================================================
+   * 研修ラボ SPA(受講者/講師 共用・単一ファイル)
+   * app/web/{student,instructor}/style.css を1枚に合流させたもの。
+   * 外部フォント/CDNには一切依存しない(orchestrator Lambda が読み込むだけ)。
+   * ================================================================== */
+  [hidden] { display: none !important; }
+  :root {
+    --md-primary: #3F51B5;
+    --md-primary-dark: #303F9F;
+    --md-secondary: #009688;
+    --md-bg: #F5F7FA;
+    --md-surface: #FFFFFF;
+    --md-on-primary: #FFFFFF;
+    --md-text: #1B1F26;
+    --md-text-muted: #5F6672;
+    --md-outline: #DDE1E8;
+    --md-radius: 12px;
+    --md-radius-sm: 8px;
+    --md-shadow-1: 0 1px 3px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.08);
+    --md-shadow-2: 0 3px 6px rgba(0,0,0,.10), 0 2px 4px rgba(0,0,0,.08);
+    --md-success: #2E7D32;
+    --md-success-bg: #E6F4EA;
+    --md-error: #C62828;
+    --md-error-bg: #FCE8E6;
+    --md-amber: #B26A00;
+    --md-amber-bg: #FFF3DC;
+    --md-progress: #1565C0;
+    --md-progress-bg: #E3F0FC;
+    --md-console-bg: #263238;
+    --md-locked: #9E9E9E;
+    --md-tint: rgba(63,81,181,.08);
+    --md-chip-bg: #EEF0F4;
+    --md-on-primary-hover: #E8EAF6;
+    --font-stack: "Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif;
+  }
+  :root[data-theme="dark"] {
+    --md-primary: #7986CB;
+    --md-primary-dark: #5C6BC0;
+    --md-secondary: #4DB6AC;
+    --md-bg: #131417;
+    --md-surface: #1E2126;
+    --md-on-primary: #12131A;
+    --md-text: #E8EAED;
+    --md-text-muted: #9AA0AA;
+    --md-outline: #33363D;
+    --md-shadow-1: 0 1px 3px rgba(0,0,0,.5), 0 1px 2px rgba(0,0,0,.4);
+    --md-shadow-2: 0 3px 6px rgba(0,0,0,.45), 0 2px 4px rgba(0,0,0,.35);
+    --md-success: #81C784;
+    --md-success-bg: #1B3320;
+    --md-error: #E57373;
+    --md-error-bg: #3B1E1E;
+    --md-amber: #FFCC80;
+    --md-amber-bg: #3A2C12;
+    --md-progress: #64B5F6;
+    --md-progress-bg: #12293D;
+    --md-console-bg: #1B1E22;
+    --md-locked: #7A7F87;
+    --md-tint: rgba(255,255,255,.08);
+    --md-chip-bg: #262A31;
+    --md-on-primary-hover: #1D2029;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: var(--font-stack); margin: 0; color: var(--md-text); background: var(--md-bg); }
+
+  /* --- アプリバー --- */
+  .app-bar {
+    display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+    background: var(--md-primary); color: var(--md-on-primary);
+    padding: 0.75rem 1.5rem; box-shadow: var(--md-shadow-2);
+  }
+  .app-bar__title { font-size: 1.15rem; font-weight: 600; margin: 0; white-space: nowrap; }
+  .app-bar__spacer { flex: 1; }
+  .app-bar__role { font-size: 0.8rem; padding: 0.25rem 0.7rem; background: rgba(255,255,255,.18); border-radius: 999px; }
+
+  /* --- アイコン --- */
+  .icon { width: 18px; height: 18px; flex: none; vertical-align: middle; }
+  .icon-pass { color: var(--md-success); }
+  .icon-progress { color: var(--md-progress); }
+  .icon-locked { color: var(--md-locked); }
+  .icon-slot { display: inline-flex; align-items: center; }
+
+  /* --- テーマ切替ボタン --- */
+  .theme-toggle {
+    display: inline-flex; align-items: center; gap: 0.35rem;
+    background: rgba(255,255,255,.12); color: var(--md-on-primary);
+    border: none; border-radius: 20px; padding: 0.4rem 0.9rem;
+    font-family: inherit; font-size: 0.78rem; font-weight: 600;
+    cursor: pointer; transition: background-color .15s ease;
+  }
+  .theme-toggle:hover { background: rgba(255,255,255,.22); }
+  .theme-toggle .icon { color: var(--md-on-primary); }
+
+  /* --- ボタン --- */
+  .btn {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    font-family: inherit; font-size: 0.85rem; font-weight: 600;
+    border: none; border-radius: 20px; padding: 0.55rem 1.25rem;
+    cursor: pointer; transition: background-color .15s ease, box-shadow .15s ease;
+  }
+  .btn--filled { background: var(--md-primary); color: var(--md-on-primary); box-shadow: var(--md-shadow-1); }
+  .btn--filled:hover { background: var(--md-primary-dark); }
+  .btn--filled-on-primary { background: var(--md-on-primary); color: var(--md-primary); }
+  .btn--filled-on-primary:hover { background: var(--md-on-primary-hover); }
+  .btn--text { background: transparent; color: var(--md-primary); padding: 0.55rem 0.9rem; }
+  .btn--text:hover { background: var(--md-tint); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .controls { margin: 0.75rem 0; display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+
+  /* --- チップ --- */
+  .chip {
+    display: inline-flex; align-items: center; gap: 0.3rem;
+    padding: 0.25rem 0.7rem; border-radius: 999px;
+    font-size: 0.75rem; font-weight: 600; white-space: nowrap;
+  }
+  .chip--running { background: var(--md-success-bg); color: var(--md-success); }
+  .chip--suspended { background: var(--md-amber-bg); color: var(--md-amber); }
+  .chip--suspending { background: var(--md-amber-bg); color: var(--md-amber); }
+  .chip--pass { background: var(--md-success-bg); color: var(--md-success); }
+  .chip--progress { background: var(--md-progress-bg); color: var(--md-progress); }
+  .chip--locked { background: var(--md-chip-bg); color: var(--md-locked); }
+  .chip--neutral { background: var(--md-chip-bg); color: var(--md-text-muted); }
+
+  /* --- 進捗バー(講師ビューの一覧) ---
+     chip 系を流用しない。chip は「状態を 1 語で示す札」で、こちらは「割合を長さで示す
+     計器」であり、意味が違う。数字は --md-text で出す(本文と同じ 4.5:1 が要る)。
+     バーの色は非テキスト UI なので --md-progress / --md-progress-bg の 3:1 で足りる。*/
+  .lab-progress { display: flex; align-items: center; gap: .5rem; min-width: 7.5rem; }
+  .lab-progress__track {
+    flex: 1 1 auto; height: .5rem; border-radius: 999px;
+    background: var(--md-progress-bg); overflow: hidden;
+  }
+  .lab-progress__fill { height: 100%; background: var(--md-progress); border-radius: 999px; }
+  .lab-progress__label { color: var(--md-text); font-size: .8rem; font-variant-numeric: tabular-nums; }
+  .lab-progress__note { color: var(--md-text-muted); font-size: .75rem; }
+  .lab-progress--unknown .lab-progress__label { color: var(--md-text-muted); }
+
+  /* --- 確認ダイアログ / 操作の失敗 --- */
+  .confirm {
+    border: none; border-radius: 12px; padding: 1.25rem 1.5rem; max-width: 28rem;
+    background: var(--md-surface); color: var(--md-text);
+  }
+  .confirm::backdrop { background: rgba(0,0,0,.45); }
+  .confirm__text { margin: 0 0 1rem; line-height: 1.6; }
+  .confirm__actions { display: flex; justify-content: flex-end; gap: .5rem; }
+  .inline-warning {
+    margin: .75rem 0 0; padding: .5rem .75rem; border-radius: 8px;
+    background: var(--md-amber-bg); color: var(--md-amber); font-size: .85rem;
+  }
+  .inline-error {
+    margin: .75rem 0 0; padding: .5rem .75rem; border-radius: 8px;
+    background: var(--md-error-bg); color: var(--md-error); font-size: .85rem;
+  }
+
+  /* --- カード / 入力 --- */
+  .card {
+    background: var(--md-surface); border-radius: var(--md-radius);
+    box-shadow: var(--md-shadow-1); padding: 1rem 1.1rem; margin-bottom: 1rem;
+  }
+  .card__title { margin: 0 0 0.5rem; font-size: 1rem; color: var(--md-text); }
+  input[type=text], input[type=number], input[type=password] {
+    font-family: inherit; font-size: 0.9rem;
+    border: 1px solid var(--md-outline); border-radius: var(--md-radius-sm);
+    padding: 0.5rem 0.75rem; background: var(--md-surface); color: var(--md-text);
+  }
+  input[type=text]:focus, input[type=number]:focus, input[type=password]:focus {
+    outline: 2px solid var(--md-primary); outline-offset: -1px;
+  }
+
+  /* --- ログイン画面 --- */
+  #login-view {
+    max-width: 480px; margin: 3rem auto; padding: 0 1rem;
+  }
+  #login-view .card { padding: 1.5rem; }
+  #login-view h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
+  #login-view p { margin: 0 0 1rem; color: var(--md-text-muted); font-size: 0.9rem; }
+  #login-view input { width: 100%; margin-bottom: 0.75rem; }
+  #login-view .btn { width: 100%; justify-content: center; }
+  #login-error {
+    color: var(--md-error); background: var(--md-error-bg);
+    padding: 0.55rem 0.75rem; border-radius: var(--md-radius-sm);
+    font-size: 0.85rem; margin-top: 0.75rem;
+  }
+
+  /* --- 講師ビュー --- */
+  #instructor-view { padding: 1.25rem 1.5rem; }
+  .table-scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td {
+    border: 1px solid var(--md-outline); padding: 8px 12px;
+    text-align: left; font-size: 0.85rem; white-space: nowrap;
+  }
+  th { background: var(--md-bg); font-weight: 700; }
+  .code-cell { font-family: "Consolas","SFMono-Regular",Menlo,monospace; font-size: 0.82rem; }
+  .roster-empty { color: var(--md-text-muted); font-style: italic; padding: 0.75rem 0; }
+
+  /* --- 受講者ビュー --- */
+  #trainee-view { padding: 1.25rem 1.5rem; }
+  #trainee-view main.workspace {
+    display: flex; gap: 1.25rem; margin-top: 1rem;
+    align-items: flex-start;
+  }
+  .panel__heading { font-size: 1rem; font-weight: 700; color: var(--md-text); margin: 0 0 0.5rem; }
+  .panel--tasks { flex: 0 0 320px; width: 320px; }
+  .panel--notebook { flex: 1; min-width: 320px; }
+
+  .task-list { list-style: none; padding: 0; margin: 0 0 1rem; }
+  .task-list li { margin-bottom: 0.4rem; }
+  .task-list button {
+    width: 100%; text-align: left; padding: 0.6rem 0.8rem;
+    cursor: pointer; background: var(--md-surface);
+    border: 1px solid var(--md-outline); border-radius: var(--md-radius-sm);
+    font-family: inherit; font-size: 0.85rem; color: var(--md-text-muted);
+    display: flex; align-items: center; gap: 0.5rem;
+    transition: background-color .15s ease, border-color .15s ease;
+  }
+  .task-list button:hover:not(:disabled) { border-color: var(--md-primary); background: var(--md-tint); }
+  .task-list li.status-passed button { color: var(--md-success); }
+  .task-list li.status-passed button .task-icon { color: var(--md-success); }
+  .task-list li.status-inprogress button { color: var(--md-primary); font-weight: 600; }
+  .task-list li.locked button { color: var(--md-locked); cursor: not-allowed; }
+  .task-list li.locked button:hover { background: var(--md-surface); border-color: var(--md-outline); }
+  .task-list li.is-selected button { border-color: var(--md-primary); border-width: 2px; background: var(--md-tint); }
+  .task-list .task-icon { display: inline-flex; align-items: center; line-height: 1; }
+  .task-list .task-title { flex: 1; }
+  .task-list .meta {
+    display: inline-block; font-size: 0.68rem; color: var(--md-text-muted);
+    background: var(--md-chip-bg); border-radius: 999px; padding: 0.1rem 0.5rem; white-space: nowrap;
+  }
+  .card__prompt {
+    white-space: pre-wrap; font-family: inherit;
+    background: var(--md-bg); border-radius: var(--md-radius-sm);
+    padding: 0.75rem; margin: 0 0 0.5rem; font-size: 0.9rem; line-height: 1.6;
+  }
+  .hint-box {
+    display: flex; align-items: flex-start; gap: 0.45rem;
+    background: var(--md-amber-bg); color: var(--md-amber);
+    border-radius: var(--md-radius-sm); padding: 0.6rem 0.8rem;
+    font-size: 0.88rem; margin: 0.5rem 0;
+  }
+  .feedback-banner {
+    border-radius: var(--md-radius-sm); padding: 0.6rem 0.8rem;
+    font-weight: 600; font-size: 0.88rem; margin: 0.5rem 0;
+  }
+  .feedback-banner.pass { background: var(--md-success-bg); color: var(--md-success); }
+  .feedback-banner.fail { background: var(--md-error-bg); color: var(--md-error); }
+  .code-block {
+    white-space: pre-wrap;
+    font-family: "Consolas","SFMono-Regular",Menlo,monospace;
+    background: var(--md-bg); border: 1px solid var(--md-outline);
+    border-radius: var(--md-radius-sm); padding: 0.75rem;
+    font-size: 0.85rem; margin: 0.5rem 0 0;
+  }
+  .card--editor { padding: 0; overflow: hidden; }
+  textarea#code {
+    width: 100%; display: block;
+    font-family: "Consolas","SFMono-Regular",Menlo,monospace;
+    font-size: 0.9rem; border: 2px solid transparent;
+    border-radius: var(--md-radius); padding: 0.9rem;
+    box-sizing: border-box; resize: vertical; outline: none;
+    background: var(--md-surface); color: var(--md-text);
+  }
+  textarea#code:focus { border-color: var(--md-primary); }
+  .output-console {
+    background: var(--md-console-bg); color: #ECEFF1;
+    border-radius: var(--md-radius); padding: 1rem;
+    min-height: 220px; max-height: 420px; overflow-y: auto;
+    white-space: pre-wrap;
+    font-family: "Consolas","SFMono-Regular",Menlo,monospace;
+    font-size: 0.85rem; line-height: 1.5;
+    box-shadow: var(--md-shadow-1); margin: 0 0 0.75rem;
+  }
+  .card--figure { padding: 0.75rem; }
+  .card--figure:empty { display: none; padding: 0; box-shadow: none; }
+  #figure img { max-width: 100%; border-radius: var(--md-radius-sm); display: block; }
+
+  .lab-summary { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+  .lab-summary code {
+    background: var(--md-chip-bg); color: var(--md-text);
+    padding: 0.15rem 0.5rem; border-radius: 4px;
+    font-family: "Consolas","SFMono-Regular",Menlo,monospace; font-size: 0.82rem;
+  }
+
+  /* --- 未記録の通知(interaction-spec.md C1) ---
+     採点結果(#feedback-text)とは別の場所に、流し込みで積む。position: fixed / absolute
+     を使わないのは、採点結果やコード欄の上に重ねないため(AC1.7.3 の ③)。
+     .hint-box は流用しない: 見出しと本文を分けられず、文字色が --md-amber で
+     --md-amber-bg に対して 3.86:1 と通常サイズの文字に必要な 4.5:1 に届かない。
+     ここでは注意の配色(背景・縦罫・アイコン)は保ったまま、文字だけ --md-text にする
+     (light 15.04:1・dark 11.25:1)。縦罫とアイコンは非テキストの UI なので 3:1 で足りる。 */
+  .notice {
+    display: flex; align-items: flex-start; gap: 0.6rem;
+    border-radius: var(--md-radius-sm); padding: 0.6rem 0.8rem;
+    margin: 0.5rem 0; font-size: 0.88rem; line-height: 1.6;
+  }
+  .notice--amber {
+    background: var(--md-amber-bg); color: var(--md-text);
+    border-left: 4px solid var(--md-amber);
+  }
+  .notice__icon { flex: none; display: inline-flex; padding-top: 0.2rem; }
+  .notice__icon svg { width: 1.1rem; height: 1.1rem; fill: var(--md-amber); }
+  .notice__body { min-width: 0; overflow-wrap: anywhere; }
+  .notice__body p { margin: 0; }
+  .notice__title { display: block; font-weight: 700; margin-bottom: 0.15rem; }
+  .notice__body code {
+    background: var(--md-chip-bg); color: var(--md-text);
+    padding: 0.05rem 0.4rem; border-radius: 4px;
+    font-family: "Consolas","SFMono-Regular",Menlo,monospace; font-size: 0.82rem;
+  }
+</style>
+</head>
+<body>
+
+<header class="app-bar">
+  <h1 class="app-bar__title">Training Lab (Lambda MicroVMs)</h1>
+  <span id="role-badge" class="app-bar__role" hidden></span>
+  <span class="app-bar__spacer"></span>
+  <button id="btn-logout" class="theme-toggle" type="button" hidden>ログアウト</button>
+  <button id="btn-theme" class="theme-toggle" type="button">テーマ</button>
+</header>
+
+<!-- ==================================================================
+     ログイン画面(未ログイン時)
+     ================================================================== -->
+<section id="login-view">
+  <div class="card">
+    <h2>研修ラボにログイン</h2>
+    <p>受講者コード(受講者の方)または講師コード(講師の方)を入力してください。コードは講師が配布します。</p>
+    <input id="input-code" type="text" placeholder="コード(例: lab-xxxxxx / inst-xxxxxx)" autocomplete="off">
+    <button id="btn-login" class="btn btn--filled">ログイン</button>
+    <div id="login-error" hidden></div>
+  </div>
+</section>
+
+<!-- ==================================================================
+     講師ビュー(role=instructor)
+     ================================================================== -->
+<section id="instructor-view" hidden>
+  <div class="card">
+    <h2 class="card__title">払い出し(POST /labs)</h2>
+    <div class="controls">
+      <label>人数: <input id="vend-count" type="number" value="1" min="1" max="10" style="width: 5rem"></label>
+      <label>assignee(表示名・カンマ区切り):
+        <input id="vend-assignees" type="text" placeholder="例: alice, bob" style="width: 22rem">
+      </label>
+      <button id="btn-vend" class="btn btn--filled">払い出す</button>
+    </div>
+    <p id="vend-message" class="feedback-banner" hidden></p>
+    <div class="table-scroll">
+      <table id="vend-result-table" hidden>
+        <thead><tr><th>labId</th><th>assignee</th><th>受講者コード(配布用)</th><th>state</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 class="card__title">ラボ一覧(GET /labs)</h2>
+    <p style="color: var(--md-text-muted); font-size: 0.82rem; margin: 0 0 0.5rem;">
+      instructor は全ラボ + 配布用の受講者コードを見られる。GET /labs は 5 秒ごとに自動更新。
+    </p>
+    <div class="controls">
+      <button id="btn-refresh-labs" class="btn btn--text">再取得</button>
+      <span id="labs-updated" class="chip chip--neutral">未取得</span>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>labId</th><th>assignee</th><th>受講者コード</th><th>state</th><th>進捗</th><th>createdAt</th><th>lastActiveAt</th><th>操作</th></tr></thead>
+        <tbody id="labs-tbody"></tbody>
+      </table>
+      <p id="labs-empty" class="roster-empty" hidden>ラボはまだ払い出されていません。</p>
+    </div>
+    <p id="labs-warning" class="inline-warning" hidden></p>
+    <p id="labs-error" class="inline-error" hidden></p>
+  </div>
+</section>
+
+<!-- 確認ダイアログ。ブラウザ組み込みの確認ダイアログは使わない。
+     組み込みの confirm / alert はページの JS を止めるため、5 秒ごとの自動更新も
+     止まり、画面の自動操作(拡張やテストからの操作)もそこで固まる。<dialog> なら
+     同じ「必ず答えてから進む」を保ったまま、中身が DOM に残る。 -->
+<dialog id="confirm-dialog" class="confirm">
+  <form method="dialog">
+    <p id="confirm-text" class="confirm__text"></p>
+    <div class="confirm__actions">
+      <button id="confirm-cancel" class="btn btn--text" value="cancel">やめる</button>
+      <button id="confirm-ok" class="btn btn--filled" value="ok">実行する</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ==================================================================
+     受講者ビュー(role=trainee)
+     ================================================================== -->
+<section id="trainee-view" hidden>
+  <div class="card">
+    <div class="lab-summary">
+      <span>自分のラボ:</span>
+      <code id="my-lab-id">-</code>
+      <span id="my-lab-state" class="chip chip--neutral">未接続</span>
+      <span id="my-lab-assignee" style="color: var(--md-text-muted); font-size: 0.85rem;"></span>
+    </div>
+    <div class="controls">
+      <button id="btn-open-lab" class="btn btn--filled">自分のラボを開く</button>
+      <button id="btn-suspend" class="btn btn--text" disabled>Suspend</button>
+      <button id="btn-resume" class="btn btn--text" disabled>Resume</button>
+    </div>
+    <p id="lab-message" class="feedback-banner" hidden></p>
+    <!-- 未記録の通知(interaction-spec.md C1)。採点結果を記録できなかったときだけ出る。
+         role="status" はフォーカスを動かさずに読み上げる(alert は入力中のフォーカスを
+         奪うので使わない・AC1.7.10)。操作できる要素を持たず、タブ順にも入らない。
+         中身は onWsMessage の record_failed / record_recovered が textContent で入れる。 -->
+    <div id="unrecorded-notice" class="notice notice--amber" role="status" data-testid="unrecorded-notice" hidden>
+      <span class="notice__icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg></span>
+      <div class="notice__body">
+        <strong class="notice__title" id="unrecorded-title">未記録 0 件</strong>
+        <p>採点は終わりました。ただし結果の記録に失敗しました。</p>
+        <p>進み具合が講師の手元に残っていないので、講師に伝えてください。</p>
+        <p>ラボコード: <code id="unrecorded-lab-id">-</code> / 未記録の課題: <span id="unrecorded-tasks"></span></p>
+      </div>
+    </div>
+  </div>
+
+  <main class="workspace" hidden id="workspace">
+    <section class="panel panel--tasks card">
+      <h2 class="panel__heading">課題</h2>
+      <ul id="task-list" class="task-list"></ul>
+      <div id="task-detail">
+        <h3 id="task-title" style="margin: 0 0 0.5rem;">-</h3>
+        <pre id="task-prompt" class="card__prompt"></pre>
+        <div class="controls">
+          <button id="btn-hint" class="btn btn--text">ヒント</button>
+          <button id="btn-grade" class="btn btn--filled">採点する</button>
+          <button id="btn-solution" class="btn btn--text" hidden>解答を見る</button>
+        </div>
+        <p id="hint-text" class="hint-box" hidden></p>
+        <p id="feedback-text" class="feedback-banner" hidden></p>
+        <pre id="solution-text" class="code-block" hidden></pre>
+      </div>
+    </section>
+
+    <section class="panel panel--notebook card">
+      <h2 class="panel__heading">実行エリア(WebSocket 直結)</h2>
+      <div class="card--editor" style="background: transparent; box-shadow: none; padding: 0;">
+        <textarea id="code" rows="12" placeholder='orders = pd.read_csv(f"{DATA_DIR}/orders.csv")&#10;print(orders.shape)'></textarea>
+      </div>
+      <div class="controls">
+        <button id="btn-exec" class="btn btn--filled">実行</button>
+        <button id="btn-clear" class="btn btn--text">クリア</button>
+      </div>
+      <pre id="output" class="output-console"></pre>
+      <div id="figure" class="card--figure"></div>
+    </section>
+  </main>
+</section>
+
+<script>
+/* ==================================================================
+ * SPA ロジック(受講者/講師 共用)
+ * ------------------------------------------------------------------
+ * サーバ側の契約:
+ *   - GET /labs (X-Lab-Code 必須) → {role: "instructor"|"trainee", labs: [...]}
+ *   - POST /labs (instructor) → {labs: [{labId, code, assignee, state}, ...]}
+ *   - POST /labs/{id}/token (自分のラボ or instructor) → {endpoint, token, ...}
+ *   - POST /labs/{id}/suspend|resume → 同上
+ *   - DELETE /labs/{id} (instructor) → 204
+ * 認証は X-Lab-Code ヘッダで一律。ログイン後もその値をそのまま毎回付ける。
+ * ================================================================== */
+"use strict";
+const $ = (id) => document.getElementById(id);
+
+// ------ 状態 -----------------------------------------------------
+const state = {
+  code: null,          // ログインした X-Lab-Code(在メモリのみ)
+  role: null,          // "instructor" | "trainee"
+  myLabId: null,       // trainee 時: 自分のラボ id
+  labState: null,      // trainee 時: 自分のラボの実状態
+  labAssignee: null,   // trainee 時: 自分の表示名
+  endpoint: null,      // trainee 時: MicroVM の直結エンドポイント
+  token: null,         // trainee 時: MicroVM 直結用の短命トークン
+  ws: null,
+  tasksMeta: {},
+  taskOrder: [],
+  progress: { tasks: {} },
+  activeTask: null,
+  // trainee 時: 採点結果を記録できなかった課題の集合。件数は集合の大きさから出す
+  // (採点ごとにカウンタを増やすと、同じ課題を 2 回落としたときに件数と課題番号の数が
+  // 食い違う)。消えるのは record_recovered とログアウトのときだけで、課題の切り替え
+  // (selectTask)でも時間経過でも消さない(AC1.7.6)。
+  unrecordedTasks: new Set(),
+  labsPollTimer: null,
+};
+
+// ------ アイコン(インライン SVG) ---------------------------------
+const ICON_PATHS = {
+  check_circle: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z",
+  hourglass: "M6 2v6h.01L6 8.01 10 12l-4 4 .01.01H6V22h12v-6.01h-.01L18 16l-4-4 4-3.99-.01-.01H18V2H6zm10 14.5V20H8v-3.5l4-4 4 4zm-4-5l-4-4V4h8v3.5l-4 4z",
+  lock: "M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM9 6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9V6zm3 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z",
+};
+function icon(name, extraClass) {
+  const cls = extraClass ? `icon ${extraClass}` : "icon";
+  return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${ICON_PATHS[name]}"/></svg>`;
+}
+
+// ------ テーマ(auto/light/dark) ---------------------------------
+const THEME_KEY = "traininglab-theme";
+const THEME_ORDER = ["auto", "light", "dark"];
+const THEME_LABEL = { auto: "自動", light: "ライト", dark: "ダーク" };
+const darkMediaQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+function getThemeMode() {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === "light" || saved === "dark" || saved === "auto") return saved;
+  } catch (e) {}
+  return "auto";
+}
+function resolveTheme(mode) {
+  if (mode === "auto") return darkMediaQuery && darkMediaQuery.matches ? "dark" : "light";
+  return mode;
+}
+function applyTheme(mode) {
+  const resolved = resolveTheme(mode);
+  document.documentElement.setAttribute("data-theme", resolved);
+  document.documentElement.setAttribute("data-theme-mode", mode);
+  const btn = $("btn-theme");
+  if (btn) btn.textContent = `テーマ: ${THEME_LABEL[mode]}`;
+  return resolved;
+}
+function setThemeMode(mode) {
+  if (THEME_ORDER.indexOf(mode) === -1) return;
+  try { localStorage.setItem(THEME_KEY, mode); } catch (e) {}
+  applyTheme(mode);
+}
+function cycleTheme() {
+  const curr = getThemeMode();
+  const next = THEME_ORDER[(THEME_ORDER.indexOf(curr) + 1) % THEME_ORDER.length];
+  setThemeMode(next);
+}
+
+// ------ HTTP 呼び出し ---------------------------------------------
+async function api(path, method, body) {
+  const opts = { method: method || "GET", headers: {} };
+  if (state.code) opts.headers["X-Lab-Code"] = state.code;
+  if (body !== undefined) {
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  const res = await fetch(path, opts);
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : {};
+  if (!res.ok) {
+    const err = new Error((data && data.error) || `HTTP ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+// ------ ログイン --------------------------------------------------
+async function login() {
+  const code = ($("input-code").value || "").trim();
+  const errEl = $("login-error");
+  errEl.hidden = true;
+  if (!code) {
+    errEl.textContent = "コードを入力してください。";
+    errEl.hidden = false;
+    return;
+  }
+  state.code = code;
+  try {
+    const data = await api("/labs", "GET");
+    state.role = data.role;
+    if (data.role === "trainee") {
+      const lab = (data.labs || [])[0];
+      if (!lab) throw new Error("あなたに割り当てられたラボが見つかりません。");
+      state.myLabId = lab.labId;
+      state.labState = lab.state;
+      state.labAssignee = lab.assignee;
+      renderTraineeHeader();
+      showView("trainee-view");
+    } else if (data.role === "instructor") {
+      renderInstructorLabs(data.labs || []);
+      showView("instructor-view");
+      startLabsPolling();
+    } else {
+      throw new Error(`未知の role: ${data.role}`);
+    }
+    $("role-badge").textContent = `role: ${state.role}`;
+    $("role-badge").hidden = false;
+    $("btn-logout").hidden = false;
+  } catch (err) {
+    state.code = null;
+    const msg = err.status === 401 ? "コードが無効です(401)。もう一度ご確認ください。"
+              : err.status === 403 ? "このコードは操作を許可されていません(403)。"
+              : `ログインに失敗しました: ${err.message}`;
+    errEl.textContent = msg;
+    errEl.hidden = false;
+  }
+}
+
+function logout() {
+  if (state.labsPollTimer) { clearInterval(state.labsPollTimer); state.labsPollTimer = null; }
+  if (state.ws) { try { state.ws.close(); } catch (e) {} state.ws = null; }
+  state.code = null; state.role = null;
+  state.myLabId = null; state.labState = null; state.endpoint = null; state.token = null;
+  state.tasksMeta = {}; state.taskOrder = []; state.progress = { tasks: {} }; state.activeTask = null;
+  // 次に入る人に前の受講者の未記録を見せない。
+  state.unrecordedTasks = new Set();
+  renderUnrecordedNotice();
+  $("role-badge").hidden = true;
+  $("btn-logout").hidden = true;
+  $("input-code").value = "";
+  showView("login-view");
+}
+
+function showView(id) {
+  ["login-view", "instructor-view", "trainee-view"].forEach((v) => {
+    $(v).hidden = v !== id;
+  });
+}
+
+// ------ 講師ビュー ------------------------------------------------
+function fmtTime(ts) {
+  if (!ts) return "-";
+  try { return new Date(ts * 1000).toLocaleString("ja-JP"); } catch (e) { return String(ts); }
+}
+// ブラウザ組み込みの confirm() の代わり。真偽を返す Promise で、使い勝手は同じ。
+// 組み込みの confirm / alert はページの JS ごと止めてしまい、5 秒ごとの自動更新も
+// 画面の自動操作も巻き添えで固まる。<dialog> は DOM の中に出るのでどちらも生きる。
+function askConfirm(text, okLabel) {
+  const dialog = $("confirm-dialog");
+  $("confirm-text").textContent = text;
+  $("confirm-ok").textContent = okLabel || "実行する";
+  return new Promise((resolve) => {
+    dialog.addEventListener(
+      "close",
+      () => resolve(dialog.returnValue === "ok"),
+      { once: true }
+    );
+    // Esc で閉じたときの returnValue は空文字なので「やめる」と同じ扱いになる。
+    dialog.returnValue = "";
+    dialog.showModal();
+  });
+}
+// 操作の失敗は一覧カードの中に出す(alert を使わない理由は askConfirm と同じ)。
+function showLabsError(message) {
+  const el = $("labs-error");
+  el.textContent = message;
+  el.hidden = false;
+}
+function clearLabsError() {
+  $("labs-error").hidden = true;
+}
+// 操作の失敗(labs-error)とは別物。こちらは「画面の一部が当てにならない」の告知で、
+// 人が何かを押し間違えた結果ではない。同じ枠に出すと原因の切り分けが混ざる。
+function showLabsWarning(message) {
+  const el = $("labs-warning");
+  el.textContent = message;
+  el.hidden = false;
+}
+function clearLabsWarning() {
+  $("labs-warning").hidden = true;
+}
+function progressCell(p) {
+  // p が null は「進捗が分からない」(台帳が読めなかった)。0 件と混ぜない。
+  if (!p) {
+    // 「まだ誰も着手していない(0/5)」ではなく「読めなかった」。取り違えると、
+    // 壊れている状態が「全員これからやるところ」に見える。
+    return `<div class="lab-progress lab-progress--unknown" title="進捗を取得できませんでした">`
+      + `<span class="lab-progress__label">-</span></div>`;
+  }
+  const total = p.total || 0;
+  const passed = p.passed || 0;
+  const pct = total > 0 ? Math.round((passed / total) * 100) : 0;
+  // 試行が合格数を上回っているとき(落として解き直した人)だけ試行数を添える。
+  const note = p.attempts > passed ? `<span class="lab-progress__note">試行 ${p.attempts}</span>` : "";
+  return `
+    <div class="lab-progress">
+      <div class="lab-progress__track" role="progressbar"
+           aria-valuenow="${passed}" aria-valuemin="0" aria-valuemax="${total}"
+           aria-label="合格した課題数">
+        <div class="lab-progress__fill" style="width: ${pct}%"></div>
+      </div>
+      <span class="lab-progress__label">${passed}/${total}</span>
+      ${note}
+    </div>`;
+}
+function stateChipClass(s) {
+  if (s === "RUNNING") return "chip chip--running";
+  if (s === "SUSPENDED") return "chip chip--suspended";
+  if (s === "SUSPENDING") return "chip chip--suspending";
+  return "chip chip--neutral";
+}
+function renderInstructorLabs(labs) {
+  const tbody = $("labs-tbody");
+  tbody.innerHTML = "";
+  if (!labs.length) {
+    $("labs-empty").hidden = false;
+    $("labs-updated").textContent = `最終取得: ${new Date().toLocaleTimeString("ja-JP")} / 0件`;
+    return;
+  }
+  $("labs-empty").hidden = true;
+  for (const lab of labs) {
+    const tr = document.createElement("tr");
+    // 状態別ボタン表示: RUNNING → Suspend / SUSPENDED → Resume / どちらでも 削除
+    // TERMINATED は操作不可(表示のみ)。
+    const isRunning = lab.state === "RUNNING";
+    const isSuspended = lab.state === "SUSPENDED";
+    const canDelete = isRunning || isSuspended;
+    tr.innerHTML = `
+      <td class="code-cell">${lab.labId}</td>
+      <td>${lab.assignee || "-"}</td>
+      <td class="code-cell">${lab.code || "-"}</td>
+      <td><span class="${stateChipClass(lab.state)}">${lab.state}</span></td>
+      <td>${progressCell(lab.progress)}</td>
+      <td>${fmtTime(lab.createdAt)}</td>
+      <td>${fmtTime(lab.lastActiveAt)}</td>
+      <td>
+        <button class="btn btn--text" data-action="suspend" data-lab="${lab.labId}" data-who="${lab.assignee || lab.labId}" ${isRunning ? "" : "disabled"}>Suspend</button>
+        <button class="btn btn--text" data-action="resume" data-lab="${lab.labId}" data-who="${lab.assignee || lab.labId}" ${isSuspended ? "" : "disabled"}>Resume</button>
+        <button class="btn btn--text" data-action="delete" data-lab="${lab.labId}" data-who="${lab.assignee || lab.labId}" ${canDelete ? "" : "disabled"}>削除</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  }
+  tbody.querySelectorAll('button[data-action="suspend"]').forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      // 止めると相手の作業が中断する。元に戻せる操作だが、戻るまでの間は他人の時間が
+      // 止まるので、削除と同じように一度聞く。誰を止めるのかを文面に出す。
+      if (!(await askConfirm(`${btn.dataset.who} のラボを停止します。本人の作業が中断します。`, "停止する"))) return;
+      clearLabsError();
+      const labId = btn.dataset.lab;
+      btn.disabled = true;
+      try {
+        await api(`/labs/${labId}/suspend`, "POST");
+        await refreshInstructorLabs();
+      } catch (err) {
+        showLabsError(`suspend に失敗しました: ${err.message}`);
+        btn.disabled = false;
+      }
+    });
+  });
+  tbody.querySelectorAll('button[data-action="resume"]').forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (!(await askConfirm(`${btn.dataset.who} のラボを再開します。`, "再開する"))) return;
+      clearLabsError();
+      const labId = btn.dataset.lab;
+      btn.disabled = true;
+      try {
+        await api(`/labs/${labId}/resume`, "POST");
+        await refreshInstructorLabs();
+      } catch (err) {
+        showLabsError(`resume に失敗しました: ${err.message}`);
+        btn.disabled = false;
+      }
+    });
+  });
+  tbody.querySelectorAll('button[data-action="delete"]').forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (!(await askConfirm(`${btn.dataset.who} のラボを削除します。進捗も配布コードも消えます。元には戻せません。`, "削除する"))) return;
+      clearLabsError();
+      try {
+        await api(`/labs/${btn.dataset.lab}`, "DELETE");
+        await refreshInstructorLabs();
+      } catch (err) {
+        showLabsError("削除に失敗しました: " + err.message);
+      }
+    });
+  });
+  $("labs-updated").textContent = `最終取得: ${new Date().toLocaleTimeString("ja-JP")} / ${labs.length}件`;
+}
+
+async function refreshInstructorLabs() {
+  try {
+    const data = await api("/labs", "GET");
+    renderInstructorLabs(data.labs || []);
+    // 進捗だけが落ちている状態を黙って見せない。一覧と操作は生きているので
+    // エラー扱いにはせず、進捗の列が当てにならないことだけを言う。
+    if (data.progressUnavailable) {
+      showLabsWarning("進捗を取得できませんでした。進捗の列は当てになりません(一覧と停止/再開/削除は使えます)。");
+    } else {
+      clearLabsWarning();
+    }
+  } catch (err) {
+    console.warn("GET /labs failed:", err);
+  }
+}
+function startLabsPolling() {
+  if (state.labsPollTimer) clearInterval(state.labsPollTimer);
+  state.labsPollTimer = setInterval(refreshInstructorLabs, 5000);
+}
+
+async function vend() {
+  const count = parseInt($("vend-count").value, 10);
+  const assigneesRaw = ($("vend-assignees").value || "").trim();
+  const assignees = assigneesRaw
+    ? assigneesRaw.split(",").map((s) => s.trim()).filter(Boolean)
+    : [];
+  const msg = $("vend-message");
+  msg.hidden = true;
+  if (!count || count < 1) {
+    msg.textContent = "人数は 1 以上を指定してください。"; msg.classList.remove("pass"); msg.classList.add("fail"); msg.hidden = false;
+    return;
+  }
+  try {
+    const data = await api("/labs", "POST", { count, assignees });
+    const tbody = $("vend-result-table").querySelector("tbody");
+    tbody.innerHTML = "";
+    for (const lab of data.labs || []) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td class="code-cell">${lab.labId}</td>
+        <td>${lab.assignee || "-"}</td>
+        <td class="code-cell">${lab.code}</td>
+        <td><span class="${stateChipClass(lab.state)}">${lab.state}</span></td>
+      `;
+      tbody.appendChild(tr);
+    }
+    $("vend-result-table").hidden = false;
+    msg.textContent = `${(data.labs || []).length} 件のラボを払い出しました。各受講者にコードを配布してください。`;
+    msg.classList.remove("fail"); msg.classList.add("pass"); msg.hidden = false;
+    await refreshInstructorLabs();
+  } catch (err) {
+    msg.textContent = `払い出しに失敗しました: ${err.message}`;
+    msg.classList.remove("pass"); msg.classList.add("fail"); msg.hidden = false;
+  }
+}
+
+// ------ 受講者ビュー ---------------------------------------------
+function renderTraineeHeader() {
+  $("my-lab-id").textContent = state.myLabId || "-";
+  const chip = $("my-lab-state");
+  chip.className = stateChipClass(state.labState);
+  chip.textContent = state.labState || "未接続";
+  $("my-lab-assignee").textContent = state.labAssignee ? `assignee: ${state.labAssignee}` : "";
+}
+function traineeMessage(text, kind) {
+  const el = $("lab-message");
+  el.textContent = text;
+  el.classList.remove("pass", "fail");
+  el.classList.add(kind === "pass" ? "pass" : "fail");
+  el.hidden = false;
+}
+
+async function openLab() {
+  try {
+    const data = await api(`/labs/${state.myLabId}/token`, "POST");
+    state.endpoint = data.endpoint;
+    state.token = data.token;
+    state.labState = data.state || "RUNNING";
+    renderTraineeHeader();
+    connectWs();
+    $("workspace").hidden = false;
+    $("btn-suspend").disabled = false;
+    $("btn-resume").disabled = false;
+    traineeMessage("トークンを取得し、MicroVM に WebSocket 直結しました。", "pass");
+  } catch (err) {
+    traineeMessage(`ラボを開けませんでした: ${err.message}`, "fail");
+  }
+}
+
+async function suspendLab() {
+  try {
+    const data = await api(`/labs/${state.myLabId}/suspend`, "POST");
+    state.labState = data.state;
+    renderTraineeHeader();
+    if (state.ws) { try { state.ws.close(); } catch (e) {} state.ws = null; }
+    traineeMessage(`suspend しました(state=${data.state})。`, "pass");
+  } catch (err) {
+    traineeMessage(`suspend に失敗しました: ${err.message}`, "fail");
+  }
+}
+
+async function resumeLab() {
+  try {
+    const data = await api(`/labs/${state.myLabId}/resume`, "POST");
+    state.endpoint = data.endpoint;
+    state.token = data.token;
+    state.labState = data.state || "RUNNING";
+    renderTraineeHeader();
+    connectWs();
+    traineeMessage(`resume しました。MicroVM のメモリはそのままなので Q1〜Q5 の進捗も生きています。`, "pass");
+  } catch (err) {
+    traineeMessage(`resume に失敗しました: ${err.message}`, "fail");
+  }
+}
+
+// ------ WebSocket 直結(MicroVM の kernel) ------------------------
+function toWsUrl(endpoint) {
+  // endpoint は "<microvmId>.lambda-microvm.<region>.on.aws" のホスト名(scheme無し)。
+  // 明示的に wss:// を前置し /ws/exec を末尾に付ける。
+  const host = endpoint.replace(/^wss?:\/\//, "").replace(/^https?:\/\//, "").replace(/\/+$/, "");
+  return `wss://${host}/ws/exec`;
+}
+function connectWs() {
+  if (state.ws) { try { state.ws.close(); } catch (e) {} state.ws = null; }
+  const url = toWsUrl(state.endpoint);
+  // AWS MicroVM proxy が認証を受け付ける subprotocol 命名規則:
+  //   1. "lambda-microvms"                        : プロトコル識別子
+  //   2. "lambda-microvms.authentication.<TOKEN>" : create-microvm-auth-token の戻り値
+  //   3. "lambda-microvms.port.8080"              : 転送先ポート
+  // ブラウザ WebSocket API はカスタムヘッダを付けられない代わりに subprotocol を送れる
+  // ので、AWS proxy は上記命名を認識すると TLS 終端 → container の port 8080 に HTTP 転送する。
+  const ws = new WebSocket(url, [
+    "lambda-microvms",
+    "lambda-microvms.authentication." + state.token,
+    "lambda-microvms.port.8080",
+  ]);
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ type: "tasks_meta" }));
+    ws.send(JSON.stringify({ type: "progress" }));
+  };
+  ws.onmessage = (ev) => onWsMessage(ev.data);
+  ws.onclose = (ev) => {
+    if (state.wsClosingIntentionally) { state.wsClosingIntentionally = false; return; }
+    appendOutput("[WebSocket 切断 — 再接続を試みます...]\n");
+    state.ws = null;
+    setTimeout(async () => {
+      try {
+        const fresh = await api(`/labs/${state.myLabId}/token`, "POST");
+        state.endpoint = fresh.endpoint;
+        state.token = fresh.token;
+        connectWs();
+      } catch (err) {
+        appendOutput(`[再接続失敗: ${err.message}]\n`);
+      }
+    }, 500);
+  };
+  ws.onerror = () => { appendOutput("[WebSocket エラー]\n"); };
+  state.ws = ws;
+}
+
+function onWsMessage(raw) {
+  let msg;
+  try { msg = JSON.parse(raw); } catch (e) { appendOutput("[受信JSONパース失敗]\n"); return; }
+  if (msg.type === "tasks_meta") {
+    state.taskOrder = msg.order || [];
+    state.tasksMeta = {};
+    for (const t of (msg.tasks || [])) state.tasksMeta[t.id] = t;
+    renderTaskList();
+    if (!state.activeTask && state.taskOrder.length) selectTask(state.taskOrder[0]);
+  } else if (msg.type === "progress") {
+    state.progress = { tasks: msg.tasks || {} };
+    renderTaskList();
+    refreshSolutionButton();
+  } else if (msg.type === "exec_result") {
+    let text = msg.stdout || "";
+    if (msg.error) text += `ERROR: ${msg.error}\n`;
+    appendOutput(text);
+    if (msg.image) {
+      const img = document.createElement("img");
+      img.src = "data:image/png;base64," + msg.image;
+      $("figure").innerHTML = "";
+      $("figure").appendChild(img);
+    }
+  } else if (msg.type === "grade_result") {
+    const feedback = $("feedback-text");
+    feedback.textContent = `[${msg.task}] ${msg.passed ? "PASS" : "FAIL"}: ${msg.feedback}`;
+    feedback.hidden = false;
+    feedback.classList.remove("pass", "fail");
+    feedback.classList.add(msg.passed ? "pass" : "fail");
+    if (msg.progress) state.progress = { tasks: msg.progress };
+    renderTaskList();
+    refreshSolutionButton();
+  } else if (msg.type === "hint_result") {
+    $("hint-text").textContent = msg.hint || "(ヒントなし)";
+    $("hint-text").hidden = false;
+    if (msg.progress) state.progress = { tasks: msg.progress };
+    renderTaskList();
+  } else if (msg.type === "solution_result") {
+    const el = $("solution-text");
+    if (msg.solution) {
+      el.textContent = msg.solution;
+    } else {
+      el.textContent = `(解答はまだ表示できません: ${msg.error || "unknown"})`;
+    }
+    el.hidden = false;
+  } else if (msg.type === "error") {
+    appendOutput(`[protocol error] ${msg.error}\n`);
+  } else if (msg.type === "record_failed") {
+    // 採点結果を記録できなかった(契約 C7)。#feedback-text には触らず、フォーカスも
+    // 動かさない。採点のボタンも入力欄も無効にしない(AC1.7.3・AC1.7.10)。
+    if (typeof msg.task === "string" && msg.task) state.unrecordedTasks.add(msg.task);
+    renderUnrecordedNotice();
+  } else if (msg.type === "record_recovered") {
+    // 次の採点で記録できた。未記録の集合を空にして通知を隠す(AC1.7.7)。
+    state.unrecordedTasks.clear();
+    renderUnrecordedNotice();
+  }
+}
+
+// 未記録の通知を集合の中身から描き直す(interaction-spec.md C1)。通知は常に 1 件に
+// 集約する(AC1.5.7)。値はすべて textContent で入れ、innerHTML は使わない。
+function renderUnrecordedNotice() {
+  const el = $("unrecorded-notice");
+  // 課題番号は重複なし(集合)・昇順。numeric を付けて Q10 が Q2 の前に来ないようにする。
+  const ids = Array.from(state.unrecordedTasks)
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  if (!ids.length) {
+    el.hidden = true;
+    return;
+  }
+  $("unrecorded-title").textContent = `未記録 ${ids.length} 件`;
+  $("unrecorded-lab-id").textContent = state.myLabId || "-";
+  const shown = ids.slice(0, 5).join(", ");
+  $("unrecorded-tasks").textContent = ids.length > 5 ? `${shown} ほか` : shown;
+  el.hidden = false;
+}
+
+function appendOutput(text) {
+  const el = $("output");
+  el.textContent += text;
+  el.scrollTop = el.scrollHeight;
+}
+
+function statusOfTask(taskId) {
+  const t = state.progress.tasks[taskId] || {};
+  return t.status || "locked";
+}
+function renderTaskList() {
+  const ul = $("task-list");
+  ul.innerHTML = "";
+  for (const taskId of state.taskOrder) {
+    const meta = state.tasksMeta[taskId] || { title: taskId };
+    const t = state.progress.tasks[taskId] || { attempts: 0, hints_used: false, status: "locked" };
+    const status = t.status || "locked";
+    const li = document.createElement("li");
+    const classes = [];
+    if (status === "passed") classes.push("status-passed");
+    else if (status === "locked") classes.push("locked");
+    else classes.push("status-inprogress");
+    if (taskId === state.activeTask) classes.push("is-selected");
+    li.className = classes.join(" ");
+    const iconName = status === "passed" ? "check_circle" : (status === "locked" ? "lock" : "hourglass");
+    const iconClass = status === "passed" ? "icon-pass" : (status === "locked" ? "icon-locked" : "icon-progress");
+    const locked = status === "locked";
+    li.innerHTML = `<button data-task="${taskId}" ${locked ? "disabled" : ""}>
+      <span class="task-icon">${icon(iconName, iconClass)}</span>
+      <span class="task-title">${taskId}. ${meta.title || taskId}</span>
+      <span class="meta">試行:${t.attempts || 0}${t.hints_used ? "・ヒント使用" : ""}</span>
+    </button>`;
+    ul.appendChild(li);
+  }
+  ul.querySelectorAll("button[data-task]").forEach((btn) => {
+    btn.addEventListener("click", () => selectTask(btn.dataset.task));
+  });
+}
+
+function selectTask(taskId) {
+  state.activeTask = taskId;
+  const meta = state.tasksMeta[taskId] || {};
+  $("task-title").textContent = `${taskId}. ${meta.title || ""}`;
+  $("task-prompt").textContent = meta.prompt || "";
+  $("hint-text").hidden = true;
+  $("hint-text").textContent = "";
+  $("feedback-text").hidden = true;
+  $("feedback-text").textContent = "";
+  $("solution-text").hidden = true;
+  $("solution-text").textContent = "";
+  refreshSolutionButton();
+  renderTaskList();
+}
+
+function refreshSolutionButton() {
+  // 「解答を見る」は自分がその問題に PASS してから出現する(kernel 側でも合格前は返さない)。
+  const btn = $("btn-solution");
+  const taskId = state.activeTask;
+  if (!taskId) { btn.hidden = true; return; }
+  const t = state.progress.tasks[taskId] || {};
+  btn.hidden = t.status !== "passed";
+}
+
+// ------ イベント配線 ----------------------------------------------
+function bindEvents() {
+  $("btn-theme").addEventListener("click", cycleTheme);
+  $("btn-login").addEventListener("click", login);
+  $("input-code").addEventListener("keydown", (ev) => { if (ev.key === "Enter") login(); });
+  $("btn-logout").addEventListener("click", logout);
+
+  // 講師
+  $("btn-vend").addEventListener("click", vend);
+  $("btn-refresh-labs").addEventListener("click", refreshInstructorLabs);
+
+  // 受講者
+  $("btn-open-lab").addEventListener("click", openLab);
+  $("btn-suspend").addEventListener("click", suspendLab);
+  $("btn-resume").addEventListener("click", resumeLab);
+  $("btn-exec").addEventListener("click", () => {
+    if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
+      appendOutput("[WebSocket 未接続]\n"); return;
+    }
+    const ts = new Date().toLocaleTimeString("ja-JP", { hour12: false });
+    appendOutput(`\n── 実行 ${ts} ──\n`);
+    state.ws.send(JSON.stringify({ type: "exec", code: $("code").value }));
+  });
+  $("btn-clear").addEventListener("click", () => {
+    $("output").textContent = "";
+    $("figure").innerHTML = "";
+  });
+  $("btn-hint").addEventListener("click", () => {
+    if (!state.activeTask || !state.ws || state.ws.readyState !== WebSocket.OPEN) return;
+    state.ws.send(JSON.stringify({ type: "hint", task: state.activeTask }));
+  });
+  $("btn-grade").addEventListener("click", () => {
+    if (!state.activeTask || !state.ws || state.ws.readyState !== WebSocket.OPEN) return;
+    state.ws.send(JSON.stringify({ type: "grade", task: state.activeTask }));
+  });
+  $("btn-solution").addEventListener("click", () => {
+    if (!state.activeTask || !state.ws || state.ws.readyState !== WebSocket.OPEN) return;
+    state.ws.send(JSON.stringify({ type: "solution", task: state.activeTask }));
+  });
+
+  if (darkMediaQuery) {
+    const onSysChange = () => { if (getThemeMode() === "auto") applyTheme("auto"); };
+    if (darkMediaQuery.addEventListener) darkMediaQuery.addEventListener("change", onSysChange);
+    else if (darkMediaQuery.addListener) darkMediaQuery.addListener(onSysChange);
+  }
+}
+
+applyTheme(getThemeMode());
+bindEvents();
+</script>
+</body>
+</html>

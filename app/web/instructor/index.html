@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>研修ラボ - 講師画面</title>
+<link rel="stylesheet" href="style.css">
+<script>
+// FOUC防止: CSS読込直後・描画前にテーマを確定してhtmlへ反映する。
+// (localStorage/matchMediaの解決結果をapp.js側のinitTheme()でも再計算するが、
+//  ここで先に付与しておくことで最初のペイントからテーマが合った状態になる)
+(function () {
+  try {
+    var KEY = "traininglab-theme";
+    var saved = localStorage.getItem(KEY);
+    var mode = (saved === "light" || saved === "dark") ? saved : "auto";
+    var resolved = mode === "auto"
+      ? (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+      : mode;
+    document.documentElement.setAttribute("data-theme", resolved);
+    document.documentElement.setAttribute("data-theme-mode", mode);
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+  <header class="app-bar">
+    <h1 class="app-bar__title">講師ダッシュボード</h1>
+    <button id="btn-refresh" class="btn btn--filled-on-primary"><span class="icon-slot" data-icon="refresh"></span>再読込</button>
+    <span class="app-bar__auto">5秒ごとに自動更新</span>
+    <button id="btn-theme" class="theme-toggle" type="button"></button>
+  </header>
+
+  <main class="content">
+    <section id="summary" class="summary-grid"></section>
+
+    <section id="roster" class="card roster-card">
+      <h2 class="card__title">受講者一覧</h2>
+      <div id="roster-list" class="roster-list"></div>
+    </section>
+
+    <section id="matrix" class="card">
+      <div class="table-scroll">
+        <table id="progress-table">
+          <thead><tr id="header-row"><th>受講者</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="legend">
+        <span class="chip chip--pass"><span class="icon-slot" data-icon="check_circle"></span>合格</span>
+        <span class="chip chip--progress"><span class="icon-slot" data-icon="hourglass"></span>挑戦中(未合格)</span>
+        <span class="chip chip--locked"><span class="icon-slot" data-icon="lock"></span>未解放</span>
+        <span class="highlight">背景色</span> = 試行3回以上 かつ ヒント使用
+      </p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+# Direct deps for the unit tests (tests/unit). Install into a fresh venv, then run pytest.
+# flask and simple-websocket match the production image (src/lab-app/Dockerfile).
+pytest==9.1.1
+pytest-cov==7.1.0
+boto3==1.43.104
+flask==3.0.3
+simple-websocket==1.0.0

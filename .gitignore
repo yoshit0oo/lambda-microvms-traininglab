@@ -1,0 +1,42 @@
+# --- 検証環境の機密・生成物 ---
+# 実環境の ARN / エンドポイント / テーブル名を書き出した env は commit しない
+verify/env.sh
+verify/tfplan
+verify/.build/
+verify/*.zip
+# 立ち上げ・片付けのスクリプトの進み具合の記録（最初の講師コードを平文で持つ）・ロック・
+# 手元のログ（子プロセスの出力に account id や ARN が入る）・zip の一時ファイル
+verify/.bootstrap-progress*.json
+verify/.bootstrap-progress.lock
+verify/.bootstrap-logs/
+verify/.lab-app-*.zip
+verify/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+
+# --- ローカル検証（app/local）の venv とランタイム生成物 ---
+app/local/.venv/
+app/local/data/
+app/e2e/*.log
+__pycache__/
+*.pyc
+
+# --- OS / エディタ ---
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/settings.json
+
+# --- E2E / generate_dataset.py の生成物（seed 固定で再生成できる） ---
+app/data/generated/
+
+# --- 単体テストと合否判定の道具が残す生成物（次の実行で作り直されるので commit しない） ---
+.coverage
+.coverage.*
+.pytest_cache/
+htmlcov/
+
+# --- 実機走行のスクリーンショット（account id が写り機械マスクできないため commit しない） ---
+evidence/screenshots/
+/lab-app.zip

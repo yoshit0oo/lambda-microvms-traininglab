@@ -1,0 +1,51 @@
+# ---------------------------------------------------------------------------
+# verify/main.tf に渡す値の例。
+#
+# 使い方:
+#   1. このファイルを同じ verify/ に terraform.tfvars という名前でコピーする
+#   2. region を自分が使うリージョンに直す。ほかの値は既定のままでよければ触らない
+#   3. 既定と違う値にしたいものだけ、行頭の "# " を外して値を書き換える
+#
+# terraform.tfvars(*.tfvars)は .gitignore で git の対象外にしてある。自分の環境の
+# 値を書いても commit されない。
+#
+# AWS の認証情報と profile はここに書かない。AWS_PROFILE か AWS CLI の設定で渡す。
+# ---------------------------------------------------------------------------
+
+# region(必須・既定なし)
+#   制御プレーンを置くリージョン。provider とネットワークコネクタ・IAM の ARN は
+#   この値から組み立てる。立ち上げ・片付けのスクリプトも同じ値を読むので、リージョンは
+#   ここの 1 か所で決まる。AWS_REGION / AWS_DEFAULT_REGION を設定しているなら、この値と
+#   そろえる。
+#   下の値は対応リージョンの一例。Lambda MicroVMs が使えるリージョンを選ぶ。
+region = "ap-northeast-1"
+
+# name_prefix(任意・既定 "lambda-microvms-traininglab")
+#   すべてのリソース名とイメージ名の頭。後ろに "-" と 16 進 8 桁の接尾辞が付く。
+#   同じアカウントに 2 つ目の環境を立てるときに変える。英小文字で始め、英小文字・数字・
+#   ハイフンだけで 1〜39 文字(最後の文字にハイフンは使えない)。
+#   apply 済みの環境で値を変えると、リソースが作り直しになる。
+# name_prefix = "lambda-microvms-traininglab"
+
+# tags(任意・既定 {})
+#   すべてのリソースに付けるタグ。既定のタグ ManagedBy = "terraform" と
+#   Project = "lambda-microvms-traininglab" に足される。同じキーを書くとこちらが勝つ。
+# tags = {
+#   Owner      = "training-team"
+#   CostCenter = "example"
+# }
+
+# reaper_schedule(任意・既定 "rate(5 minutes)")
+#   ttl 切れのラボを掃除する reaper を起動する間隔。EventBridge Scheduler の
+#   rate(...) か cron(...) の式で書く。
+# reaper_schedule = "rate(15 minutes)"
+
+# log_retention_days(任意・既定 90)
+#   3 つの Lambda のロググループ(監査ログの置き場)の保持日数。CloudWatch Logs が
+#   受け付ける日数(1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365 など)のどれか。
+# log_retention_days = 30
+
+# image_identifier(任意・既定 "")
+#   create-microvm-image で作った lab-app イメージの ARN。1 回目の apply は空のまま
+#   進め、イメージのビルドが終わったら値を入れてもう一度 apply する。
+# image_identifier = ""
